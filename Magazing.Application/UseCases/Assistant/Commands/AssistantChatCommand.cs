@@ -67,12 +67,23 @@ internal sealed class AssistantChatCommandHandler(IChatModel chatModel, ISender 
 
                 messages.Add(new ChatModelMessage("tool", result.Content, ToolCallId: call.Id));
             }
+
+            if (reply.Proposal is not null)
+            {
+                reply.Message = ProposalMessage(reply.Proposal);
+                return reply;
+            }
         }
 
-        reply.Message = reply.Proposal is null
-            ? "No pude completar la consulta. Intenta formularla de otra manera."
-            : "Revisa la propuesta y confírmala si está correcta.";
+        reply.Message = "No pude completar la consulta. Intenta formularla de otra manera.";
         return reply;
+    }
+
+    private static string ProposalMessage(AssistantProposalDto proposal)
+    {
+        return proposal.Kind == AssistantTools.PurchaseOrderProposal
+            ? "Preparé la orden de compra en borrador. Revisa los datos y pulsa Confirmar para guardarla."
+            : "Preparé el producto. Revisa los datos y pulsa Confirmar para guardarlo.";
     }
 
     private static string SystemPrompt(string username, IReadOnlyList<AssistantTool> tools)

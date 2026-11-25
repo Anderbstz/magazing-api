@@ -24,6 +24,9 @@ internal sealed record ToolResult(string Content, AssistantProposalDto? Proposal
 
 internal sealed class AssistantTools(ISender sender)
 {
+    public const string ProductProposal = "create_product";
+    public const string PurchaseOrderProposal = "create_purchase_order";
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     private static readonly CultureInfo Peru = CultureInfo.GetCultureInfo("es-PE");
 
@@ -207,12 +210,12 @@ internal sealed class AssistantTools(ISender sender)
 
         var proposal = new AssistantProposalDto
         {
-            Kind = "create_product",
+            Kind = ProductProposal,
             Title = "Nuevo producto",
             Lines =
             [
                 $"{name} · SKU {sku}",
-                $"Categoría: {category.Name}" + (brand is null ? string.Empty : $" · Marca: {brand.Name}"),
+                $"Categoría: {category.Name} · " + (brand is null ? "Sin marca" : $"Marca: {brand.Name}"),
                 $"Unidad: {unit.Code} · Stock mínimo: {minStock.ToString("0.##", Peru)}",
                 $"Precio de venta: {Money(price)}" + (isTaxable ? " (incluye IGV)" : " (no afecto a IGV)")
             ],
@@ -277,7 +280,7 @@ internal sealed class AssistantTools(ISender sender)
 
         var proposal = new AssistantProposalDto
         {
-            Kind = "create_purchase_order",
+            Kind = PurchaseOrderProposal,
             Title = "Nueva orden de compra (borrador)",
             Lines = lines,
             Request = JsonSerializer.SerializeToElement(request, Json)
