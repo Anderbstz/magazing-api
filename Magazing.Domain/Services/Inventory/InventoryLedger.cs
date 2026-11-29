@@ -81,6 +81,11 @@ public class InventoryLedger(IUnitOfWork unitOfWork)
         return movement;
     }
 
+    public void TrackNewProduct(Product product, bool allowsDecimals)
+    {
+        _products[product.ProductId] = new ProductState(product, allowsDecimals);
+    }
+
     public static decimal CalculateAverageCost(decimal currentQuantity, decimal currentAverageCost, decimal incomingQuantity, decimal incomingUnitCost)
     {
         if (currentQuantity <= 0)

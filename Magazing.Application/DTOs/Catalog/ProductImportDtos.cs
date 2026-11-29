@@ -11,10 +11,12 @@ public static class ProductImportColumns
     public const string Barcode = "codigo_barras";
     public const string MinStock = "stock_minimo";
     public const string MaxStock = "stock_maximo";
+    public const string InitialStock = "stock_inicial";
+    public const string Cost = "costo";
     public const string Taxable = "afecto_igv";
     public const string Description = "descripcion";
 
-    public static readonly string[] All = [Sku, Name, Category, Unit, Price, Brand, Barcode, MinStock, MaxStock, Taxable, Description];
+    public static readonly string[] All = [Sku, Name, Category, Unit, Price, Brand, Barcode, MinStock, MaxStock, InitialStock, Cost, Taxable, Description];
 
     public static readonly string[] Required = [Sku, Name, Category, Unit, Price];
 }
@@ -34,6 +36,10 @@ public class ProductImportRowDto
 
     public string? Name { get; set; }
 
+    public decimal? InitialStock { get; set; }
+
+    public decimal? Cost { get; set; }
+
     public string Status { get; set; } = ProductImportStatuses.Valid;
 
     public string? Message { get; set; }
@@ -50,6 +56,10 @@ public class ProductImportResultDto
     public int ErrorRows { get; set; }
 
     public int Created { get; set; }
+
+    public int WithStock { get; set; }
+
+    public Guid? WarehouseId { get; set; }
 
     public List<ProductImportRowDto> Rows { get; set; } = [];
 }
