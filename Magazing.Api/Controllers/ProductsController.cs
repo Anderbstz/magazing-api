@@ -55,7 +55,7 @@ public class ProductsController(ISender sender) : ControllerBase
     [HttpPost("import")]
     [Authorize(Policy = Permissions.CatalogManage)]
     [RequestSizeLimit(MaxImportBytes)]
-    public async Task<IActionResult> Import(IFormFile? file, [FromQuery] bool dryRun = true)
+    public async Task<IActionResult> Import(IFormFile? file, [FromQuery] bool dryRun = true, [FromQuery] Guid? warehouseId = null)
     {
         if (file is null || file.Length == 0)
         {
@@ -63,7 +63,13 @@ public class ProductsController(ISender sender) : ControllerBase
         }
 
         await using var content = file.OpenReadStream();
-        return Ok(await sender.Send(new ImportProductsCommand(content, file.FileName, dryRun, User.GetUserId())));
+        return Ok(await sender.Send(new ImportProductsCommand(
+            content,
+            file.FileName,
+            dryRun,
+            warehouseId,
+            User.HasClaim(Permissions.ClaimType, Permissions.InventoryAdjust),
+            User.GetUserId())));
     }
 
     [HttpPost]

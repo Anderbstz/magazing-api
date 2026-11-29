@@ -181,7 +181,7 @@ public class ExcelReportService : IExcelReportService
         var example = new[]
         {
             "LEC-GLO-400", "Leche Gloria tarro 400 g", catalogs.Categories.FirstOrDefault() ?? "Abarrotes",
-            catalogs.Units.Any(unit => unit.Code == "NIU") ? "NIU" : catalogs.Units.FirstOrDefault().Code ?? "NIU", "4.50", string.Empty, "7751271000123", "12", string.Empty, "sí",
+            catalogs.Units.Any(unit => unit.Code == "NIU") ? "NIU" : catalogs.Units.FirstOrDefault().Code ?? "NIU", "4.50", string.Empty, "7751271000123", "12", string.Empty, "24", "3.80", "sí",
             "Fila de ejemplo: reemplázala o bórrala"
         };
         for (var column = 0; column < example.Length; column++)
@@ -228,8 +228,10 @@ public class ExcelReportService : IExcelReportService
             "3. categoria, marca y unidad deben existir: revisa la hoja \"Valores válidos\". La unidad puede ser el código (NIU) o el nombre.",
             "4. precio es el precio de venta con IGV. Usa punto o coma decimal (4.50 o 4,50).",
             "5. afecto_igv: sí o no (vacío = sí). stock_minimo vacío = 0.",
-            "6. Los productos se crean con stock 0. Para el stock inicial usa Inventario → Stock → Ajustar (entrada).",
-            "7. Al subir el archivo verás una vista previa: solo se crean las filas sin errores."
+            "6. stock_inicial (opcional): unidades que ya tienes. Entran al almacén que elijas al importar, como saldo inicial en el kardex.",
+            "7. costo: costo unitario de compra. Es obligatorio si pones stock_inicial y define el costo promedio del producto.",
+            "8. Si dejas stock_inicial vacío, el producto se crea con stock 0.",
+            "9. Al subir el archivo verás una vista previa: solo se crean las filas sin errores."
         };
         for (var i = 0; i < notes.Length; i++)
         {
