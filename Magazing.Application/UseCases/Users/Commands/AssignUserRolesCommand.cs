@@ -17,6 +17,7 @@ internal sealed class AssignUserRolesCommandHandler(IUnitOfWork unitOfWork)
         var user = await unitOfWork.Repository<User>().GetByIdAsync(request.UserId, cancellationToken)
             ?? throw new KeyNotFoundException("El usuario no existe.");
 
+        AdminGuard.EnsureCanManage(user, request.ActorId);
         await UserReadModel.EnsureRolesExistAsync(unitOfWork, roleIds, cancellationToken);
         await AdminGuard.EnsureAdminIsExclusiveAsync(unitOfWork, roleIds, cancellationToken);
 

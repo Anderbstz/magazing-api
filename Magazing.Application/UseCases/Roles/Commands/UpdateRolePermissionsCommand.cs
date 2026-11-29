@@ -14,9 +14,12 @@ internal sealed class UpdateRolePermissionsCommandHandler(IUnitOfWork unitOfWork
     {
         var permissionIds = request.PermissionIds?.Distinct().ToList() ?? [];
 
-        if (!await unitOfWork.Repository<Role>().AnyAsync(item => item.RoleId == request.RoleId, cancellationToken))
+        var role = await unitOfWork.Repository<Role>().GetByIdAsync(request.RoleId, cancellationToken)
+            ?? throw new KeyNotFoundException("El rol no existe.");
+
+        if (role.Name == RoleReadModel.AdminRole)
         {
-            throw new KeyNotFoundException("El rol no existe.");
+            throw new InvalidOperationException("El rol ADMIN siempre tiene todos los permisos y no se puede modificar.");
         }
 
         await RoleReadModel.EnsurePermissionsExistAsync(unitOfWork, permissionIds, cancellationToken);

@@ -59,6 +59,7 @@ internal static class UserReadModel
             IsActive = user.IsActive,
             EmailConfirmed = user.EmailConfirmed,
             MustChangePassword = user.MustChangePassword,
+            IsOwner = user.IsOwner,
             TempPasswordExpiresAt = user.TempPasswordExpiresAt,
             LastLoginAt = user.LastLoginAt,
             CreatedAt = user.CreatedAt,

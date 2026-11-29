@@ -29,6 +29,8 @@ internal sealed class UpdateUserCommandHandler(IUnitOfWork unitOfWork)
         var user = await users.GetByIdAsync(request.UserId, cancellationToken)
             ?? throw new KeyNotFoundException("El usuario no existe.");
 
+        AdminGuard.EnsureCanManage(user, request.ActorId);
+
         if (await users.AnyAsync(item => item.Email == email && item.UserId != request.UserId, cancellationToken))
         {
             throw new InvalidOperationException("El correo ya está registrado.");

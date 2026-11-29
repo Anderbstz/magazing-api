@@ -6,6 +6,8 @@ namespace Magazing.Application.UseCases.Roles;
 
 internal static class RoleReadModel
 {
+    public const string AdminRole = "ADMIN";
+
     public static async Task<List<RoleDto>> GetAsync(IUnitOfWork unitOfWork, List<Guid>? roleIds, CancellationToken cancellationToken)
     {
         var roles = roleIds is null
@@ -19,6 +21,10 @@ internal static class RoleReadModel
         var permissionCodes = (await unitOfWork.Repository<Permission>().FindAsync(item => permissionIds.Contains(item.PermissionId), cancellationToken))
             .ToDictionary(item => item.PermissionId, item => item.Code);
 
+        var allCodes = roles.Any(item => item.Name == AdminRole)
+            ? (await unitOfWork.Repository<Permission>().GetAllAsync(cancellationToken)).Select(item => item.Code).OrderBy(code => code).ToList()
+            : [];
+
         return roles
             .OrderBy(item => item.Name)
             .Select(role => new RoleDto
@@ -26,7 +32,8 @@ internal static class RoleReadModel
                 RoleId = role.RoleId,
                 Name = role.Name,
                 Description = role.Description,
-                Permissions = rolePermissions
+                IsLocked = role.Name == AdminRole,
+                Permissions = role.Name == AdminRole ? allCodes : rolePermissions
                     .Where(item => item.RoleId == role.RoleId && permissionCodes.ContainsKey(item.PermissionId))
                     .Select(item => permissionCodes[item.PermissionId])
                     .OrderBy(code => code)

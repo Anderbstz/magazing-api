@@ -31,6 +31,8 @@ public partial class User
 
     public DateTime? TempPasswordExpiresAt { get; set; }
 
+    public bool IsOwner { get; set; }
+
     public virtual Branch? Branch { get; set; }
 
     public virtual ICollection<InventoryMovement> InventoryMovements { get; set; } = new List<InventoryMovement>();
