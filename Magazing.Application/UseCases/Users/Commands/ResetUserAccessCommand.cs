@@ -6,7 +6,7 @@ using MediatR;
 
 namespace Magazing.Application.UseCases.Users.Commands;
 
-public record ResetUserAccessCommand(Guid UserId) : IRequest<UserAccessDto>;
+public record ResetUserAccessCommand(Guid UserId, Guid ActorId) : IRequest<UserAccessDto>;
 
 internal sealed class ResetUserAccessCommandHandler(IUnitOfWork unitOfWork, IPasswordHasher passwordHasher)
     : IRequestHandler<ResetUserAccessCommand, UserAccessDto>
@@ -16,6 +16,8 @@ internal sealed class ResetUserAccessCommandHandler(IUnitOfWork unitOfWork, IPas
         var users = unitOfWork.Repository<User>();
         var user = await users.GetByIdAsync(request.UserId, cancellationToken)
             ?? throw new KeyNotFoundException("El usuario no existe.");
+
+        AdminGuard.EnsureCanManage(user, request.ActorId);
 
         if (!user.IsActive)
         {

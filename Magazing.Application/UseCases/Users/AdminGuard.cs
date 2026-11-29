@@ -20,6 +20,14 @@ internal static class AdminGuard
         }
     }
 
+    public static void EnsureCanManage(User user, Guid actorId)
+    {
+        if (user.IsOwner && user.UserId != actorId)
+        {
+            throw new InvalidOperationException("Es la cuenta propietaria: solo su dueño puede modificarla.");
+        }
+    }
+
     public static async Task<bool> IsAdminAsync(IUnitOfWork unitOfWork, Guid userId, CancellationToken cancellationToken)
     {
         return await AdminRoleIdAsync(unitOfWork, cancellationToken) is { } adminRoleId

@@ -8,5 +8,7 @@ public class RoleDto
 
     public string? Description { get; set; }
 
+    public bool IsLocked { get; set; }
+
     public List<string> Permissions { get; set; } = [];
 }

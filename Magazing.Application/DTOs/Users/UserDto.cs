@@ -18,6 +18,8 @@ public class UserDto
 
     public bool MustChangePassword { get; set; }
 
+    public bool IsOwner { get; set; }
+
     public DateTime? TempPasswordExpiresAt { get; set; }
 
     public DateTime? LastLoginAt { get; set; }

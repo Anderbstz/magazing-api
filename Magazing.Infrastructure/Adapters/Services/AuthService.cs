@@ -228,6 +228,16 @@ public class AuthService(IUnitOfWork unitOfWork, IPasswordHasher passwordHasher,
             .OrderBy(name => name)
             .ToList();
 
+        if (roles.Contains("ADMIN"))
+        {
+            var allPermissions = (await unitOfWork.Repository<Permission>().GetAllAsync(cancellationToken))
+                .Select(item => item.Code)
+                .OrderBy(code => code)
+                .ToList();
+
+            return (roles, allPermissions);
+        }
+
         var permissionIds = (await unitOfWork.Repository<RolePermission>().FindAsync(item => roleIds.Contains(item.RoleId), cancellationToken))
             .Select(item => item.PermissionId)
             .Distinct()

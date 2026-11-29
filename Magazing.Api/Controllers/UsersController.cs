@@ -40,7 +40,7 @@ public class UsersController(ISender sender) : ControllerBase
     [Authorize(Policy = Permissions.UsersManage)]
     public async Task<IActionResult> ResetAccess(Guid id)
     {
-        return Ok(await sender.Send(new ResetUserAccessCommand(id)));
+        return Ok(await sender.Send(new ResetUserAccessCommand(id, User.GetUserId())));
     }
 
     [HttpPut("{id:guid}")]
