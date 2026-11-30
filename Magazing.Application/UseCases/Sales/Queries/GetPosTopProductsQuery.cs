@@ -9,7 +9,7 @@ using MediatR;
 
 namespace Magazing.Application.UseCases.Sales.Queries;
 
-public record GetPosTopProductsQuery(Guid WarehouseId, int Limit = 12) : IRequest<List<PosProductDto>>;
+public record GetPosTopProductsQuery(Guid WarehouseId, int Limit = 12, Guid? CategoryId = null) : IRequest<List<PosProductDto>>;
 
 internal sealed class GetPosTopProductsQueryHandler(IUnitOfWork unitOfWork, IReportsReadService reportsReadService)
     : IRequestHandler<GetPosTopProductsQuery, List<PosProductDto>>
@@ -28,14 +28,18 @@ internal sealed class GetPosTopProductsQueryHandler(IUnitOfWork unitOfWork, IRep
         var soldIds = sold.Keys.ToList();
 
         var products = unitOfWork.Repository<Product>();
-        var candidates = (await products.FindAsync(item => soldIds.Contains(item.ProductId) && item.IsActive, cancellationToken)).ToList();
+        var categoryId = request.CategoryId;
+        var candidates = (await products.FindAsync(
+                item => soldIds.Contains(item.ProductId) && item.IsActive && (categoryId == null || item.CategoryId == categoryId),
+                cancellationToken))
+            .ToList();
 
         if (candidates.Count < limit)
         {
             var filler = await products.GetPagedAsync(
                 1,
                 limit * 2,
-                item => item.IsActive && !soldIds.Contains(item.ProductId),
+                item => item.IsActive && !soldIds.Contains(item.ProductId) && (categoryId == null || item.CategoryId == categoryId),
                 item => item.Name,
                 cancellationToken: cancellationToken);
             candidates.AddRange(filler.Items);
