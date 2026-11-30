@@ -47,9 +47,16 @@ public class SalesController(ISender sender) : ControllerBase
 
     [HttpGet("top-products")]
     [Authorize(Policy = Permissions.SalesCreate)]
-    public async Task<IActionResult> TopProducts([FromQuery] Guid warehouseId, [FromQuery] int limit = 12)
+    public async Task<IActionResult> TopProducts([FromQuery] Guid warehouseId, [FromQuery] int limit = 12, [FromQuery] Guid? categoryId = null)
     {
-        return Ok(await sender.Send(new GetPosTopProductsQuery(warehouseId, limit)));
+        return Ok(await sender.Send(new GetPosTopProductsQuery(warehouseId, limit, categoryId)));
+    }
+
+    [HttpGet("pos-categories")]
+    [Authorize(Policy = Permissions.SalesCreate)]
+    public async Task<IActionResult> PosCategories()
+    {
+        return Ok(await sender.Send(new GetPosCategoriesQuery()));
     }
 
     [HttpPost]
