@@ -1,10 +1,11 @@
 using Magazing.Domain.Entities;
 using Magazing.Domain.Repositories;
+using Magazing.Domain.Services.Security;
 using MediatR;
 
 namespace Magazing.Application.UseCases.Users.Commands;
 
-public record RevokeInactiveSessionsCommand(int InactiveHours, Guid KeepSessionId) : IRequest<int>;
+public record RevokeInactiveSessionsCommand(int InactiveHours, Guid KeepSessionId, Guid ActorId) : IRequest<int>;
 
 internal sealed class RevokeInactiveSessionsCommandHandler(IUnitOfWork unitOfWork)
     : IRequestHandler<RevokeInactiveSessionsCommand, int>
@@ -30,7 +31,7 @@ internal sealed class RevokeInactiveSessionsCommandHandler(IUnitOfWork unitOfWor
 
         foreach (var token in stale)
         {
-            token.RevokedAt = now;
+            SessionRevocation.Revoke(token, SessionRevocation.Inactive, request.ActorId, now);
             tokens.Update(token);
         }
 

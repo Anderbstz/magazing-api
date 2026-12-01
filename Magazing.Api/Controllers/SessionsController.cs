@@ -19,17 +19,23 @@ public class SessionsController(ISender sender) : ControllerBase
         return Ok(await sender.Send(new GetActiveSessionsQuery(userId)));
     }
 
+    [HttpGet("closed")]
+    public async Task<IActionResult> GetClosed([FromQuery] int days = 7)
+    {
+        return Ok(await sender.Send(new GetClosedSessionsQuery(days)));
+    }
+
     [HttpPost("revoke-inactive")]
     public async Task<IActionResult> RevokeInactive([FromQuery] int hours = 24)
     {
-        var revoked = await sender.Send(new RevokeInactiveSessionsCommand(hours, User.GetSessionId()));
+        var revoked = await sender.Send(new RevokeInactiveSessionsCommand(hours, User.GetSessionId(), User.GetUserId()));
         return Ok(new { revoked });
     }
 
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Revoke(Guid id)
     {
-        await sender.Send(new RevokeSessionCommand(id));
+        await sender.Send(new RevokeSessionCommand(id, User.GetUserId()));
         return NoContent();
     }
 }

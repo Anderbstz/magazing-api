@@ -1,6 +1,7 @@
 using Magazing.Application.DTOs.Users;
 using Magazing.Domain.Entities;
 using Magazing.Domain.Repositories;
+using Magazing.Domain.Services.Security;
 using MediatR;
 
 namespace Magazing.Application.UseCases.Users.Commands;
@@ -61,7 +62,7 @@ internal sealed class UpdateUserCommandHandler(IUnitOfWork unitOfWork)
 
             foreach (var token in activeTokens)
             {
-                token.RevokedAt = now;
+                SessionRevocation.Revoke(token, SessionRevocation.Account, request.ActorId, now);
                 refreshTokens.Update(token);
             }
         }
