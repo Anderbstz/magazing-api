@@ -48,4 +48,12 @@ public class CustomersController(ISender sender) : ControllerBase
         return Ok(await sender.Send(new UpdateCustomerCommand(
             id, request.DocumentType, request.DocumentNumber, request.FullName, request.Email, request.Phone, request.Address, request.IsActive)));
     }
+
+    [HttpDelete("{id:guid}")]
+    [Authorize(Policy = Permissions.CustomersManage)]
+    public async Task<IActionResult> Delete(Guid id)
+    {
+        await sender.Send(new DeleteCustomerCommand(id));
+        return NoContent();
+    }
 }
