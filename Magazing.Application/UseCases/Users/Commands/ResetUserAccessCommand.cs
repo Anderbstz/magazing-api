@@ -2,6 +2,7 @@ using Magazing.Application.DTOs.Users;
 using Magazing.Application.Services;
 using Magazing.Domain.Entities;
 using Magazing.Domain.Repositories;
+using Magazing.Domain.Services.Security;
 using MediatR;
 
 namespace Magazing.Application.UseCases.Users.Commands;
@@ -29,7 +30,7 @@ internal sealed class ResetUserAccessCommandHandler(IUnitOfWork unitOfWork, IPas
         var refreshTokens = unitOfWork.Repository<RefreshToken>();
         foreach (var token in await refreshTokens.FindAsync(item => item.UserId == user.UserId && item.RevokedAt == null, cancellationToken))
         {
-            token.RevokedAt = DateTime.UtcNow;
+            SessionRevocation.Revoke(token, SessionRevocation.Account, null, DateTime.UtcNow);
             refreshTokens.Update(token);
         }
 

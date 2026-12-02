@@ -7,6 +7,7 @@ using Magazing.Application.Services.Security;
 using Magazing.Application.Services;
 using Magazing.Domain.Entities;
 using Magazing.Domain.Repositories;
+using Magazing.Domain.Services.Security;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
 
@@ -109,7 +110,7 @@ public class AuthService(IUnitOfWork unitOfWork, IPasswordHasher passwordHasher,
 
         var newRefreshToken = GenerateRefreshToken();
 
-        storedToken.RevokedAt = DateTime.UtcNow;
+        SessionRevocation.Revoke(storedToken, SessionRevocation.Rotated, storedToken.UserId, DateTime.UtcNow);
         storedToken.ReplacedByTokenHash = HashToken(newRefreshToken);
         refreshTokens.Update(storedToken);
 
@@ -136,7 +137,7 @@ public class AuthService(IUnitOfWork unitOfWork, IPasswordHasher passwordHasher,
             return;
         }
 
-        storedToken.RevokedAt = DateTime.UtcNow;
+        SessionRevocation.Revoke(storedToken, SessionRevocation.Logout, storedToken.UserId, DateTime.UtcNow);
         refreshTokens.Update(storedToken);
         await unitOfWork.CompleteAsync(cancellationToken);
     }
@@ -173,7 +174,7 @@ public class AuthService(IUnitOfWork unitOfWork, IPasswordHasher passwordHasher,
         var refreshTokens = unitOfWork.Repository<RefreshToken>();
         foreach (var token in await refreshTokens.FindAsync(item => item.UserId == userId && item.RevokedAt == null, cancellationToken))
         {
-            token.RevokedAt = now;
+            SessionRevocation.Revoke(token, SessionRevocation.Password, userId, now);
             refreshTokens.Update(token);
         }
 

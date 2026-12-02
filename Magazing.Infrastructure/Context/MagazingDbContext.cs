@@ -844,6 +844,10 @@ public partial class MagazingDbContext : DbContext
             entity.Property(e => e.ExpiresAt).HasColumnName("expires_at");
             entity.Property(e => e.ReplacedByTokenHash).HasColumnName("replaced_by_token_hash");
             entity.Property(e => e.RevokedAt).HasColumnName("revoked_at");
+            entity.Property(e => e.RevokedBy).HasColumnName("revoked_by");
+            entity.Property(e => e.RevokeReason)
+                .HasMaxLength(20)
+                .HasColumnName("revoke_reason");
             entity.Property(e => e.TokenHash).HasColumnName("token_hash");
             entity.Property(e => e.UserAgent)
                 .HasMaxLength(300)

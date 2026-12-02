@@ -1,10 +1,11 @@
 using Magazing.Domain.Entities;
 using Magazing.Domain.Repositories;
+using Magazing.Domain.Services.Security;
 using MediatR;
 
 namespace Magazing.Application.UseCases.Users.Commands;
 
-public record RevokeSessionCommand(Guid SessionId) : IRequest;
+public record RevokeSessionCommand(Guid SessionId, Guid ActorId) : IRequest;
 
 internal sealed class RevokeSessionCommandHandler(IUnitOfWork unitOfWork) : IRequestHandler<RevokeSessionCommand>
 {
@@ -19,7 +20,7 @@ internal sealed class RevokeSessionCommandHandler(IUnitOfWork unitOfWork) : IReq
             return;
         }
 
-        token.RevokedAt = DateTime.UtcNow;
+        SessionRevocation.Revoke(token, SessionRevocation.Admin, request.ActorId, DateTime.UtcNow);
         tokens.Update(token);
         await unitOfWork.CompleteAsync(cancellationToken);
     }

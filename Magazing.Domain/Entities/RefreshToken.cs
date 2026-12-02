@@ -25,5 +25,9 @@ public partial class RefreshToken
 
     public DateTime? SessionStartedAt { get; set; }
 
+    public Guid? RevokedBy { get; set; }
+
+    public string? RevokeReason { get; set; }
+
     public virtual User User { get; set; } = null!;
 }

@@ -2,6 +2,7 @@ using Magazing.Application.Services;
 using Magazing.Domain.Repositories;
 using Magazing.Infrastructure.Adapters.Email;
 using Magazing.Infrastructure.Adapters.Repositories;
+using Magazing.Infrastructure.Adapters.Security;
 using Magazing.Infrastructure.Adapters.Services;
 using Magazing.Infrastructure.Adapters.MachineLearning;
 using Magazing.Infrastructure.Context;
@@ -29,6 +30,7 @@ public static class InfrastructureServicesExtensions
         services.AddSingleton<IDemandForecaster, OnnxDemandForecaster>();
         services.AddScoped<IForecastReadService, ForecastReadService>();
         services.AddHostedService<ForecastSchedulerService>();
+        services.AddHostedService<SessionCleanupService>();
 
         return services;
     }
