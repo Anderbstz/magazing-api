@@ -74,7 +74,7 @@ internal sealed class AssistantTools(ISender sender)
             Permissions.PurchasesCreate, true),
         new("proponer_ajuste",
             "Prepara un ajuste de inventario (entrada o salida de stock) en un almacén. NO lo guarda: el usuario debe confirmarlo en pantalla. Para entradas indica el costo unitario si se conoce.",
-            """{"type":"object","properties":{"producto":{"type":"string","description":"SKU o nombre"},"almacen":{"type":"string","description":"Código o nombre (opcional si hay uno solo)"},"tipo":{"type":"string","enum":["entrada","salida"]},"cantidad":{"type":"number"},"costo_unitario":{"type":"number","description":"Solo para entradas, sin IGV (opcional)"},"motivo":{"type":"string","description":"Por qué se ajusta: merma, rotura, conteo físico, regalo, etc."}},"required":["producto","tipo","cantidad","motivo"]}""",
+            """{"type":"object","properties":{"producto":{"type":"string","description":"SKU o nombre"},"almacen":{"type":"string","description":"Código o nombre (opcional si hay uno solo)"},"tipo":{"type":"string","enum":["entrada","salida"]},"cantidad":{"type":"number"},"costo_unitario":{"type":"number","description":"Solo para entradas, sin IGV (opcional)"},"motivo":{"type":"string","description":"Por qué se ajusta, en una frase con lo que contó el usuario (p. ej. \"Merma: se rompieron 2 botellas\")"}},"required":["producto","tipo","cantidad","motivo"]}""",
             Permissions.InventoryAdjust, true),
         new("proponer_transferencia",
             "Prepara una transferencia de stock entre dos almacenes. NO la guarda: el usuario debe confirmarla en pantalla.",
