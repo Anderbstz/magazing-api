@@ -67,12 +67,27 @@ internal sealed class AssistantChatCommandHandler(IChatModel chatModel, ISender 
 
                 messages.Add(new ChatModelMessage("tool", result.Content, ToolCallId: call.Id));
             }
+
+            if (reply.Proposal is not null)
+            {
+                reply.Message = ProposalMessage(reply.Proposal);
+                return reply;
+            }
         }
 
-        reply.Message = reply.Proposal is null
-            ? "No pude completar la consulta. Intenta formularla de otra manera."
-            : "Revisa la propuesta y confírmala si está correcta.";
+        reply.Message = "No pude completar la consulta. Intenta formularla de otra manera.";
         return reply;
+    }
+
+    private static string ProposalMessage(AssistantProposalDto proposal)
+    {
+        return proposal.Kind switch
+        {
+            AssistantTools.PurchaseOrderProposal => "Preparé la orden de compra en borrador. Revisa los datos y pulsa Confirmar para guardarla.",
+            AssistantTools.AdjustmentProposal => "Preparé el ajuste de inventario. Revisa los datos y pulsa Confirmar para registrarlo.",
+            AssistantTools.TransferProposal => "Preparé la transferencia. Revisa los datos y pulsa Confirmar para crearla.",
+            _ => "Preparé el producto. Revisa los datos y pulsa Confirmar para guardarlo."
+        };
     }
 
     private static string SystemPrompt(string username, IReadOnlyList<AssistantTool> tools)
@@ -92,6 +107,8 @@ internal sealed class AssistantChatCommandHandler(IChatModel chatModel, ISender 
             - Si te falta un dato obligatorio (por ejemplo el precio, la categoría o el proveedor), pregúntalo antes de proponer. Usa listar_catalogos para ver valores válidos.
             - No preguntes lo que tiene un valor por defecto; asúmelo y menciónalo en la propuesta: el producto es afecto a IGV, la unidad es NIU, la marca es opcional, el precio de venta incluye IGV, el costo de compra es sin IGV y el almacén de destino es el principal. El usuario puede corregirlo antes de confirmar.
             - Si solo hay una categoría válida, úsala sin preguntar.
+            - Para un ajuste de inventario el motivo es obligatorio (merma, rotura, conteo físico, etc.): pregúntalo si el usuario no lo dio. Si solo hay un almacén, úsalo sin preguntar.
+            - Para ver qué se vende más en un periodo usa ventas_por_producto; para totales del periodo usa resumen_ventas.
             - No ofrezcas acciones que el usuario no puede hacer con sus herramientas.
             - Solo puedes ayudar con Magazing. Si te piden otra cosa, dilo amablemente.
             """;

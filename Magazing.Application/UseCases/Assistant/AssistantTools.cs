@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using Magazing.Application.DTOs.Assistant;
+using Magazing.Application.DTOs.Catalog;
+using Magazing.Application.DTOs.Inventory;
 using Magazing.Application.Services;
 using Magazing.Application.Services.Common;
 using Magazing.Application.Services.Security;
@@ -24,6 +26,11 @@ internal sealed record ToolResult(string Content, AssistantProposalDto? Proposal
 
 internal sealed class AssistantTools(ISender sender)
 {
+    public const string ProductProposal = "create_product";
+    public const string PurchaseOrderProposal = "create_purchase_order";
+    public const string AdjustmentProposal = "create_adjustment";
+    public const string TransferProposal = "create_transfer";
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     private static readonly CultureInfo Peru = CultureInfo.GetCultureInfo("es-PE");
 
@@ -45,6 +52,10 @@ internal sealed class AssistantTools(ISender sender)
             "Total vendido, cantidad de comprobantes, costo y utilidad bruta entre dos fechas (formato YYYY-MM-DD, hora de Lima).",
             """{"type":"object","properties":{"desde":{"type":"string"},"hasta":{"type":"string"}},"required":["desde","hasta"]}""",
             Permissions.ReportsRead, false),
+        new("ventas_por_producto",
+            "Productos más vendidos entre dos fechas (formato YYYY-MM-DD, hora de Lima): cantidad, total vendido y utilidad bruta de cada uno.",
+            """{"type":"object","properties":{"desde":{"type":"string"},"hasta":{"type":"string"},"limite":{"type":"number","description":"Cuántos productos (1 a 20, por defecto 10)"}},"required":["desde","hasta"]}""",
+            Permissions.ReportsRead, false),
         new("alertas_abiertas",
             "Alertas de stock abiertas: productos bajo mínimo o con faltante según la predicción de demanda.",
             """{"type":"object","properties":{}}""",
@@ -61,6 +72,14 @@ internal sealed class AssistantTools(ISender sender)
             "Prepara una orden de compra en borrador. NO la guarda: el usuario debe confirmarla en pantalla.",
             """{"type":"object","properties":{"proveedor":{"type":"string","description":"Razón social o RUC"},"almacen":{"type":"string","description":"Código o nombre del almacén de destino (opcional)"},"notas":{"type":"string"},"items":{"type":"array","items":{"type":"object","properties":{"producto":{"type":"string","description":"SKU o nombre del producto"},"cantidad":{"type":"number"},"costo_unitario":{"type":"number","description":"Costo unitario sin IGV"}},"required":["producto","cantidad","costo_unitario"]}}},"required":["proveedor","items"]}""",
             Permissions.PurchasesCreate, true),
+        new("proponer_ajuste",
+            "Prepara un ajuste de inventario (entrada o salida de stock) en un almacén. NO lo guarda: el usuario debe confirmarlo en pantalla. Para entradas indica el costo unitario si se conoce.",
+            """{"type":"object","properties":{"producto":{"type":"string","description":"SKU o nombre"},"almacen":{"type":"string","description":"Código o nombre (opcional si hay uno solo)"},"tipo":{"type":"string","enum":["entrada","salida"]},"cantidad":{"type":"number"},"costo_unitario":{"type":"number","description":"Solo para entradas, sin IGV (opcional)"},"motivo":{"type":"string","description":"Por qué se ajusta, en una frase con lo que contó el usuario (p. ej. \"Merma: se rompieron 2 botellas\")"}},"required":["producto","tipo","cantidad","motivo"]}""",
+            Permissions.InventoryAdjust, true),
+        new("proponer_transferencia",
+            "Prepara una transferencia de stock entre dos almacenes. NO la guarda: el usuario debe confirmarla en pantalla.",
+            """{"type":"object","properties":{"origen":{"type":"string","description":"Código o nombre del almacén de origen"},"destino":{"type":"string","description":"Código o nombre del almacén de destino"},"notas":{"type":"string"},"items":{"type":"array","items":{"type":"object","properties":{"producto":{"type":"string","description":"SKU o nombre"},"cantidad":{"type":"number"}},"required":["producto","cantidad"]}}},"required":["origen","destino","items"]}""",
+            Permissions.TransfersManage, true),
     ];
 
     public static IReadOnlyList<AssistantTool> For(IReadOnlyCollection<string> permissions)
@@ -88,10 +107,13 @@ internal sealed class AssistantTools(ISender sender)
                 "consultar_stock" => await StockAsync(Text(args, "texto"), Text(args, "estado"), cancellationToken),
                 "buscar_proveedores" => await SearchSuppliersAsync(Text(args, "texto"), cancellationToken),
                 "resumen_ventas" => await SalesSummaryAsync(Text(args, "desde"), Text(args, "hasta"), cancellationToken),
+                "ventas_por_producto" => await SalesByProductAsync(Text(args, "desde"), Text(args, "hasta"), Number(args, "limite"), cancellationToken),
                 "alertas_abiertas" => await OpenAlertsAsync(cancellationToken),
                 "listar_catalogos" => await CatalogsAsync(cancellationToken),
                 "proponer_producto" => await ProposeProductAsync(args, cancellationToken),
                 "proponer_orden_compra" => await ProposePurchaseOrderAsync(args, cancellationToken),
+                "proponer_ajuste" => await ProposeAdjustmentAsync(args, cancellationToken),
+                "proponer_transferencia" => await ProposeTransferAsync(args, cancellationToken),
                 _ => new ToolResult("""{"error":"Herramienta desconocida."}""")
             };
         }
@@ -144,6 +166,19 @@ internal sealed class AssistantTools(ISender sender)
         var end = DateOnly.ParseExact(to ?? string.Empty, "yyyy-MM-dd", CultureInfo.InvariantCulture);
         var report = await sender.Send(new GetSalesReportQuery(start, end, "day"), cancellationToken);
         return new ToolResult(Serialize(new { desde = from, hasta = to, report.Totals }));
+    }
+
+    private async Task<ToolResult> SalesByProductAsync(string? from, string? to, decimal? limit, CancellationToken cancellationToken)
+    {
+        var start = DateOnly.ParseExact(from ?? string.Empty, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var end = DateOnly.ParseExact(to ?? string.Empty, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var top = await sender.Send(new GetTopProductsQuery(start, end, (int)Math.Clamp(limit ?? 10, 1, 20)), cancellationToken);
+        return new ToolResult(Serialize(new
+        {
+            desde = from,
+            hasta = to,
+            productos = top.Select(p => new { p.Sku, nombre = p.ProductName, cantidad = p.Quantity, total = p.Total, utilidadBruta = p.GrossProfit })
+        }));
     }
 
     private async Task<ToolResult> OpenAlertsAsync(CancellationToken cancellationToken)
@@ -207,12 +242,12 @@ internal sealed class AssistantTools(ISender sender)
 
         var proposal = new AssistantProposalDto
         {
-            Kind = "create_product",
+            Kind = ProductProposal,
             Title = "Nuevo producto",
             Lines =
             [
                 $"{name} · SKU {sku}",
-                $"Categoría: {category.Name}" + (brand is null ? string.Empty : $" · Marca: {brand.Name}"),
+                $"Categoría: {category.Name} · " + (brand is null ? "Sin marca" : $"Marca: {brand.Name}"),
                 $"Unidad: {unit.Code} · Stock mínimo: {minStock.ToString("0.##", Peru)}",
                 $"Precio de venta: {Money(price)}" + (isTaxable ? " (incluye IGV)" : " (no afecto a IGV)")
             ],
@@ -277,13 +312,154 @@ internal sealed class AssistantTools(ISender sender)
 
         var proposal = new AssistantProposalDto
         {
-            Kind = "create_purchase_order",
+            Kind = PurchaseOrderProposal,
             Title = "Nueva orden de compra (borrador)",
             Lines = lines,
             Request = JsonSerializer.SerializeToElement(request, Json)
         };
 
         return new ToolResult("""{"estado":"Propuesta lista. Se muestra al usuario para que la confirme; todavía no se guardó."}""", proposal);
+    }
+
+    private async Task<ToolResult> ProposeAdjustmentAsync(JsonElement args, CancellationToken cancellationToken)
+    {
+        var product = await FindProductAsync(Required(args, "producto"), cancellationToken);
+        var warehouse = await FindWarehouseAsync(Text(args, "almacen"), "almacén", cancellationToken);
+        var type = Required(args, "tipo").ToLowerInvariant() switch
+        {
+            "entrada" or "ingreso" or "adjust_in" => "ADJUST_IN",
+            "salida" or "egreso" or "adjust_out" => "ADJUST_OUT",
+            _ => throw new InvalidOperationException("El tipo de ajuste debe ser entrada o salida.")
+        };
+
+        var quantity = Number(args, "cantidad") ?? 0;
+        if (quantity <= 0)
+        {
+            throw new InvalidOperationException("La cantidad debe ser mayor a cero.");
+        }
+
+        var reason = Required(args, "motivo");
+        var unitCost = type == "ADJUST_IN" ? Number(args, "costo_unitario") : null;
+        if (unitCost < 0)
+        {
+            throw new InvalidOperationException("El costo unitario no puede ser negativo.");
+        }
+
+        var current = await CurrentStockAsync(warehouse.WarehouseId, product.Sku, cancellationToken);
+        if (type == "ADJUST_OUT" && current < quantity)
+        {
+            throw new InvalidOperationException(
+                $"Stock insuficiente de {product.Name} en {warehouse.Code}: hay {current.ToString("0.###", Peru)} {product.UnitCode}.");
+        }
+
+        var after = type == "ADJUST_IN" ? current + quantity : current - quantity;
+        var lines = new List<string>
+        {
+            $"Producto: {product.Name} ({product.Sku})",
+            $"Almacén: {warehouse.Code} · {warehouse.Name}",
+            $"{(type == "ADJUST_IN" ? "Entrada" : "Salida")} de {quantity.ToString("0.###", Peru)} {product.UnitCode}: stock de {current.ToString("0.###", Peru)} a {after.ToString("0.###", Peru)}",
+            $"Motivo: {reason}"
+        };
+
+        if (type == "ADJUST_IN")
+        {
+            lines.Add(unitCost is { } cost ? $"Costo unitario: {Money(cost)}" : $"Costo unitario: el promedio actual ({Money(product.AverageCost)})");
+        }
+
+        var request = new { productId = product.ProductId, warehouseId = warehouse.WarehouseId, type, quantity, unitCost, reason };
+
+        var proposal = new AssistantProposalDto
+        {
+            Kind = AdjustmentProposal,
+            Title = type == "ADJUST_IN" ? "Ajuste de inventario: entrada" : "Ajuste de inventario: salida",
+            Lines = lines,
+            Request = JsonSerializer.SerializeToElement(request, Json)
+        };
+
+        return new ToolResult("""{"estado":"Propuesta lista. Se muestra al usuario para que la confirme; todavía no se guardó."}""", proposal);
+    }
+
+    private async Task<ToolResult> ProposeTransferAsync(JsonElement args, CancellationToken cancellationToken)
+    {
+        var origin = await FindWarehouseAsync(Required(args, "origen"), "almacén de origen", cancellationToken);
+        var destination = await FindWarehouseAsync(Required(args, "destino"), "almacén de destino", cancellationToken);
+        if (origin.WarehouseId == destination.WarehouseId)
+        {
+            throw new InvalidOperationException("El almacén de origen y el de destino deben ser distintos.");
+        }
+
+        if (!args.TryGetProperty("items", out var itemsElement) || itemsElement.ValueKind != JsonValueKind.Array || itemsElement.GetArrayLength() == 0)
+        {
+            throw new InvalidOperationException("La transferencia necesita al menos un producto.");
+        }
+
+        var items = new List<object>();
+        var lines = new List<string> { $"De {origin.Code} · {origin.Name}", $"A {destination.Code} · {destination.Name}" };
+
+        foreach (var item in itemsElement.EnumerateArray())
+        {
+            var product = await FindProductAsync(Required(item, "producto"), cancellationToken);
+            var quantity = Number(item, "cantidad") ?? 0;
+            if (quantity <= 0)
+            {
+                throw new InvalidOperationException($"Cantidad inválida para {product.Name}.");
+            }
+
+            var available = await CurrentStockAsync(origin.WarehouseId, product.Sku, cancellationToken);
+            if (available < quantity)
+            {
+                throw new InvalidOperationException(
+                    $"Stock insuficiente de {product.Name} en {origin.Code}: hay {available.ToString("0.###", Peru)} {product.UnitCode}.");
+            }
+
+            items.Add(new { productId = product.ProductId, quantity });
+            lines.Add($"{quantity.ToString("0.###", Peru)} {product.UnitCode} × {product.Name} (hay {available.ToString("0.###", Peru)} en {origin.Code})");
+        }
+
+        var request = new
+        {
+            originWarehouseId = origin.WarehouseId,
+            destinationWarehouseId = destination.WarehouseId,
+            notes = Text(args, "notas") ?? "Creada con el asistente",
+            items
+        };
+
+        var proposal = new AssistantProposalDto
+        {
+            Kind = TransferProposal,
+            Title = "Nueva transferencia entre almacenes",
+            Lines = lines,
+            Request = JsonSerializer.SerializeToElement(request, Json)
+        };
+
+        return new ToolResult("""{"estado":"Propuesta lista. Se muestra al usuario para que la confirme; todavía no se guardó."}""", proposal);
+    }
+
+    private async Task<ProductDto> FindProductAsync(string text, CancellationToken cancellationToken)
+    {
+        var found = await sender.Send(new GetProductsQuery(1, 10, text, null, null, true), cancellationToken);
+        return found.Items.FirstOrDefault(p => p.Sku.Equals(text, StringComparison.OrdinalIgnoreCase))
+            ?? PickOne(found.Items, text, p => p.Name, "ningún producto", "productos");
+    }
+
+    private async Task<WarehouseDto> FindWarehouseAsync(string? text, string label, CancellationToken cancellationToken)
+    {
+        var warehouses = (await sender.Send(new GetWarehousesQuery(true), cancellationToken)).Where(w => w.IsActive).OrderBy(w => w.Code).ToList();
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return warehouses.Count == 1
+                ? warehouses[0]
+                : throw new InvalidOperationException($"Indica el {label}: {string.Join(", ", warehouses.Select(w => w.Code))}.");
+        }
+
+        return warehouses.FirstOrDefault(w => w.Code.Equals(text.Trim(), StringComparison.OrdinalIgnoreCase))
+            ?? PickOne(warehouses, text.Trim(), w => w.Name, $"ningún {label}", "almacenes");
+    }
+
+    private async Task<decimal> CurrentStockAsync(Guid warehouseId, string sku, CancellationToken cancellationToken)
+    {
+        var page = await sender.Send(new GetStocksQuery(warehouseId, null, sku, 1, 10), cancellationToken);
+        return page.Items.FirstOrDefault(s => s.Sku.Equals(sku, StringComparison.OrdinalIgnoreCase))?.Quantity ?? 0;
     }
 
     private static T PickOne<T>(IEnumerable<T> source, string text, Func<T, string> name, string label, string plural)
